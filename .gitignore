@@ -1,0 +1,9 @@
+# slide material, not part of the published code
+presentation_plan.md
+figures/
+# python / tex build output
+__pycache__/
+*.pyc
+*.aux
+*.log
+*.dvi
