@@ -88,6 +88,8 @@ python3 scale.py                          # repeated work as recursion depth gro
 
 - The simulator follows the pseudocode but replaces the block-based data structure of Lemma 6 with a dictionary that has the same `Insert`/`Pull`/`Merge` behaviour; it measures operations, not wall-clock time.
 - The paper breaks ties with 4-tuple path labels; the simulator compares plain numbers, and the random weights make ties practically impossible.
+- The degree reduction of Section 2.1 is not implemented. The test graphs are generated with bounded degree instead (3 outgoing and 3 incoming edges per vertex), so the recursion runs on them directly.
+- FindPivots' local Dijkstra uses a binary heap (Python's `heapq`) instead of a Fibonacci heap. This changes only the speed, not which vertices are found or finished.
 - The repaired proof in `REPAIR.md` has not been machine-checked or refereed. We checked only the ICALP version of the paper.
 - The experiments show repeated work on graphs up to 20,000 vertices. We have not determined how much slower the unrepaired algorithm can get in the worst case.
 
