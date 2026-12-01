@@ -6,7 +6,9 @@ A simulator, an experiment, and a repair for the BMSSP recursion in
 
 The paper gives a deterministic O(m√(log n) + √(mn log n log log n)) algorithm for directed SSSP with non-negative real weights. We implemented its pseudocode (Algorithms 2–5) and found that, as printed, **it finishes vertices more than once**. The distances it returns are still correct, but the running-time proof assumes every vertex is finished exactly once. Below are the bug, its size on our test graphs, the root cause, and a three-line fix.
 
-This is our own unrefereed work, done for a course presentation. We have not yet contacted the authors.
+This is our own unrefereed work, done for a course presentation. We have not contacted the authors ourselves.
+
+**Prior report.** The same problem in the STOC 2025 predecessor ([arXiv:2504.17033](https://arxiv.org/abs/2504.17033)) was found by Castro, Clementino and de Freitas while implementing it ([arXiv:2511.03007](https://arxiv.org/abs/2511.03007), v2, Dec 2025, section "Disjointness of Ui sets"). They make the same fix as our F1 (delete a vertex from D once it is complete). Their paper says the original authors confirmed both the problem and the fix. The ICALP 2026 pseudocode still leaves the deletion out, and its proof says explicitly that none is needed. What is new here: the measurements for the ICALP algorithm, F2 and F3, and a repaired proof.
 
 ## The bug: vertices are finished many times
 
@@ -58,7 +60,7 @@ Algorithm 4 (base case)
 9    return B′, U, 𝓓
 ```
 
-- **F1** is the fix for the bug above. `Delete` is O(1) amortized using the key → list-node table the data structure already keeps (p. 21), so the extra cost is O(|Uᵢ|) per child call, absorbed by existing terms. The bound of Theorem 1 is unchanged.
+- **F1** is the fix for the bug above; Castro et al. use the same deletion in their implementation of the 2025 algorithm. `Delete` is O(1) amortized using the key → list-node table the data structure already keeps (p. 21), so the extra cost is O(|Uᵢ|) per child call, absorbed by existing terms. The bound of Theorem 1 is unchanged.
 - **F2** is needed once F1 can empty 𝓓 while B′ < B; otherwise the call reports a "partial" execution with a small U, contradicting Lemma 3.
 - **F3** fixes a separate base-case defect: relaxing the last pulled vertex can insert a value below the returned B′.
 
@@ -74,6 +76,7 @@ python3 counterexamples.py                # 4-vertex counterexample and the base
 python3 run_experiments.py 400            # invariant checks on 400 small random graphs
 python3 stress.py 300                     # five graph families, a third with the paper's thresholds
 python3 scale.py                          # repeated work as recursion depth grows
+python3 sim_stoc2025.py 5 10000,20000     # the same bug in the STOC 2025 predecessor (about 10 s)
 ```
 
 | File | What it is |
@@ -81,6 +84,7 @@ python3 scale.py                          # repeated work as recursion depth gro
 | `bmssp_sim.py` | Algorithms 2–5 as printed, with switches `fix_delete` (F1), `fix_empty` (F2), `fix_base` (F3), and optional checks of every invariant of the repaired proof |
 | `f1_experiment.py` | The experiment above; writes `results/f1_experiment.md` |
 | `counterexamples.py`, `shrink.py` | Hand-checkable counterexamples and the delta-debugging script that found them |
+| `sim_stoc2025.py` | Algorithms 1–3 of the STOC 2025 paper as printed, with and without the deletion; checks Remark 3.8 (disjoint Uᵢ) |
 | `run_experiments.py`, `stress.py`, `scale.py` | Invariant checks on random graphs and the growth of repeated work with depth |
 | `REPAIR.md` | Full description of the problem, the fix and the repaired proof |
 
