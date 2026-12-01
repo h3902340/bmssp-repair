@@ -254,7 +254,7 @@ class Sim:
         mark = self.has_anc(lambda v: D.val.get(v) == self.tlab(v))
         for v in Ut - Uset:
             if not mark[v]:
-                self.fail("X3", f"no true-keyed witness in D for {v} level={l}")
+                self.fail("X3", f"no true-valued witness in D for {v} level={l}")
         for x in S:
             if x not in Uset and D.val.get(x) != self.lab(x):
                 self.fail("X5", f"S\\U vertex {x} not in D under its label")
@@ -292,7 +292,7 @@ class Sim:
         mark = self.has_anc(wit)
         for v in UtP - Uset:
             if not mark[v]:
-                self.fail("C", f"no keyed witness for {v}")
+                self.fail("C", f"no true-valued witness for {v}")
 
     # -- Algorithm 2 -------------------------------------------------------------
     def find_pivots(self, B, S):

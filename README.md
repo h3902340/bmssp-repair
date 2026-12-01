@@ -32,16 +32,16 @@ We ran the printed pseudocode on random sparse directed graphs, using the paper'
 
 "Extra finishes" counts every finish beyond the first. "Work" is the simulator's count of elementary operations. The full table, which also shows that the same vertices land in two different Uᵢ of one call (contradicting Lemma 10), is in [`results/f1_experiment.md`](results/f1_experiment.md).
 
-## Root cause: stale entries in the parent's queue
+## Root cause: stale pairs in the parent's queue
 
-Each BMSSP call keeps its own partial-sorting structure 𝓓 of ⟨vertex, value⟩ pairs. The stored value is a *snapshot* of the vertex's distance label d[v] at insertion time; `Pull` orders pairs by that stored value and never looks at the current d[v].
+Each BMSSP call keeps its own partial-sorting structure 𝓓 of ⟨vertex, value⟩ pairs (Lemma 6 calls the vertex the *key*). The stored value is a *snapshot* of the vertex's distance label d[v] at insertion time; `Pull` orders pairs by that stored value and never looks at the current d[v].
 
 1. The parent inserts a vertex c into its 𝓓 with value 3, while c is still unfinished.
 2. `Pull` returns a batch whose bound is 3; c (value 3) stays in 𝓓.
 3. The child call on that batch finds a shorter path to c, lowers d[c] to 2, and **finishes c**. The child writes the new value only into its own 𝓓, and a finished vertex is not part of the 𝓓ᵢ it returns, so `Merge` (Line 15) never updates the parent's copy.
 4. The parent's 𝓓 still holds c with the old value 3. A later `Pull` hands c out again, and the next child finishes c, and its whole shortest-path subtree below the bound, a second time.
 
-The proof of Lemma 9 (p. 15) says "Uᵢ is not in 𝓓, no need to remove: ∀u ∈ Uᵢ, d[u] = dis(u) < B′ ≤ d_B[𝓓]". That compares the **current label** d[u] with a bound that holds only for **stored values**, so it doesn't apply to an entry whose stored value is stale. The threshold on Line 23 (insert only if d[u] + w ≥ Bᵢ) does not help either: it blocks *new* insertions of finished vertices, but the stale entry was inserted legitimately before c was finished. [`counterexamples.py`](counterexamples.py) reproduces this on a 4-vertex graph with shrunken thresholds.
+The proof of Lemma 9 (p. 15) says "Uᵢ is not in 𝓓, no need to remove: ∀u ∈ Uᵢ, d[u] = dis(u) < B′ ≤ d_B[𝓓]". That compares the **current label** d[u] with a bound that holds only for **stored values**, so it doesn't apply to a pair whose stored value is stale. The threshold on Line 23 (insert only if d[u] + w ≥ Bᵢ) does not help either: it blocks *new* insertions of finished vertices, but the stale pair was inserted legitimately before c was finished. [`counterexamples.py`](counterexamples.py) reproduces this on a 4-vertex graph with shrunken thresholds.
 
 ## The fix
 
@@ -50,7 +50,7 @@ Three lines, two of them needed only once F1 is in place or in the base case:
 ```
 Algorithm 3
 15   𝓓.Merge(𝓓ᵢ)
-15a  forall u ∈ Uᵢ do 𝓓.Delete(u)          // F1: drop entries of vertices the child finished
+15a  forall u ∈ Uᵢ do 𝓓.Delete(u)          // F1: drop pairs of vertices the child finished
 ...
 30   B′ ← B′ᵢ; U ← U ∪ Uᵢ; i ← i+1; J ← ∅
 30a  if 𝓓 is empty then B′ ← B              // F2: an emptied queue is a full execution

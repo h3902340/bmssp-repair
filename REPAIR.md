@@ -9,7 +9,7 @@ Line numbers refer to Algorithm 3 (p. 10) and Algorithm 4 (p. 19) of the ICALP v
 * The printed pseudocode always returns **correct distances**: 0 wrong outputs in about 900 random runs. The **running-time proof** is what breaks. A vertex can be *settled* (put into some returned `U`) more than once. Then Observation 7 ("each edge enters Line 24 once") and the disjointness claim of Lemma 10 are false, and Lemma 11 depends on both.
 * The repaired version passed every invariant below, checked after every iteration of every call. It also passed the bookkeeping checks used in Lemma 11: one insertion per edge, the T5,full re-selection budget, the Q-bound and the Merge precondition. This held on 400/400 random instances with small thresholds and 200/200 with the paper's thresholds (t = 2, 3). See [Evidence](#evidence).
 * The repair does **not** change the asymptotic cost: F1 adds O(|U_i|) amortized time per child call, and F2 and F3 add O(1).
-* **Prior report.** The same stale-key problem in the STOC 2025 predecessor (arXiv:2504.17033, Algorithm 3, Remark 3.8) was reported by L. Castro, T. Clementino and R. de Freitas, arXiv:2511.03007 v2 (Dec 2025), section "Disjointness of Ui sets". Their fix, erasing a vertex from D once it is complete, is our F1, and they report that the original authors confirmed it. They patch the implementation but do not repair the proof. In the 2025 paper the false step is in Lemma 3.7, proposition (b), and in Lemma 3.10, which use the current label d̂[v] where the stored key is meant. A simulator of the 2025 pseudocode with the paper's k and t ([`sim_stoc2025.py`](sim_stoc2025.py)) gave overlapping Uᵢ in 5/5 random runs at n = 20,000, and none with the deletion.
+* **Prior report.** The same stale-pair problem in the STOC 2025 predecessor (arXiv:2504.17033, Algorithm 3, Remark 3.8) was reported by L. Castro, T. Clementino and R. de Freitas, arXiv:2511.03007 v2 (Dec 2025), section "Disjointness of Ui sets". Their fix, erasing a vertex from D once it is complete, is our F1, and they report that the original authors confirmed it. They patch the implementation but do not repair the proof. In the 2025 paper the false step is in Lemma 3.7, proposition (b), and in Lemma 3.10, which use the current label d̂[v] where the stored value is meant. A simulator of the 2025 pseudocode with the paper's k and t ([`sim_stoc2025.py`](sim_stoc2025.py)) gave overlapping Uᵢ in 5/5 random runs at n = 20,000, and none with the deletion.
 
 ---
 
@@ -23,10 +23,10 @@ The proof of Lemma 9 (p. 15, item 2, second bullet) says:
 
 This mixes up two different numbers:
 
-* the **key** a vertex x is *stored under* in the parent's D, and
+* the **value** stored with x in its pair ⟨x, value⟩ in the parent's D (Lemma 6 calls the vertex x the *key* and this number the *value*), and
 * its **current label** d[x].
 
-During the child call `BMSSP(B_i, S_i, l−1)`, the child can lower the label of a vertex x that still sits in the parent's D under an old key ≥ B_i. The child may even settle x. The parent's D is never told, so x stays there under its stale key. Later, x is pulled again and settled a second time.
+During the child call `BMSSP(B_i, S_i, l−1)`, the child can lower the label of a vertex x that still sits in the parent's D with an old value ≥ B_i. The child may even settle x. The parent's D is never told, so x stays there with its stale value. Later, x is pulled again and settled a second time.
 
 ### 1.2 A 4-vertex counterexample (printed pseudocode, verbatim)
 
@@ -37,8 +37,8 @@ Parameters chosen so the recursion has depth 2 (the paper's thresholds scaled do
 
 | step | what happens |
 |---|---|
-| L1 → L0 call on {s} | Dijkstra settles s and a. It inserts c with key **3** (via a) and b with key 1, then stops since \|U\| = 2. It returns B' = 1, U = {s, a}, D₀ = {b:1, c:3}. |
-| L1 merges D₀ and pulls | It pulls S₂ = {b}, with separator B₂ = 3 (that is c's key). **c stays in L1's D under key 3.** |
+| L1 → L0 call on {s} | Dijkstra settles s and a. It inserts c with value **3** (via a) and b with value 1, then stops since \|U\| = 2. It returns B' = 1, U = {s, a}, D₀ = {b:1, c:3}. |
+| L1 merges D₀ and pulls | It pulls S₂ = {b}, with separator B₂ = 3 (that is c's value). **c stays in L1's D with value 3.** |
 | L1 → L0 call on {b}, bound 3 | It settles b, relaxes b→c (label of c drops to **2 < B₂**), then settles c. This is a full execution: U₂ = {b, c}. |
 | back in L1 | \|U\| = 4 > 2, so this is a partial execution. L1 returns B' = 3 and **D = {c:3}, with c already settled**. Lemma 9(2), "dis(U) < B' ≤ d_B[D]", fails because d[c] = 2 < 3. |
 | L2 merges and pulls {c} | It calls BMSSP on {c} and **settles c a second time**, relaxing all of c's out-edges again. |
@@ -50,7 +50,7 @@ On random graphs the printed code settles a vertex up to 4 times, and inserts on
 ### 1.3 Two smaller, independent defects
 
 * **Base case (Algorithm 4).** B' is the separator returned by the *last* Pull. Relaxing the edges of the vertex just pulled can insert a vertex below that separator. Example: s→a (1), s→b (5), a→c (1), with the base case stopping after 2 vertices. It returns B' = 5, U = {s, a}, but dis(c) = 2 < B' and c ∉ U, so the claim U = Ũ(B', S) is false. This breaks the U_i distance intervals used in Lemma 10.
-* **Empty queue with B' < B.** Once F1 is in place, the loop can drain D completely while B' still equals some earlier B'_i < B. The call then reports a *partial* execution with a possibly small U. That contradicts Lemma 3's dichotomy, which T2, T5,par and T6 use. In the printed code this cannot happen: the stale entries keep D non-empty. So F2 is only needed because of F1. It appears in the counterexample above once F1 is applied.
+* **Empty queue with B' < B.** Once F1 is in place, the loop can drain D completely while B' still equals some earlier B'_i < B. The call then reports a *partial* execution with a possibly small U. That contradicts Lemma 3's dichotomy, which T2, T5,par and T6 use. In the printed code this cannot happen: the stale pairs keep D non-empty. So F2 is only needed because of F1. It appears in the counterexample above once F1 is applied.
 
 ---
 
@@ -58,7 +58,7 @@ On random graphs the printed code settles a vertex up to 4 times, and inserts on
 
 **F1 (Algorithm 3, after Line 15).** Insert:
 ```
-15a   forall u ∈ U_i do D.DELETE(u)          // remove stale entries of vertices the child settled
+15a   forall u ∈ U_i do D.DELETE(u)          // remove stale pairs of vertices the child settled
 ```
 
 **F2 (Algorithm 3, between Lines 30 and 31).** Insert:
@@ -71,13 +71,13 @@ On random graphs the printed code settles a vertex up to 4 times, and inserts on
 8a    B' ← (D non-empty ? min value in D : B)
 ```
 
-**Delete in the data structure of Lemma 6.** The structure already keeps a table from each key to its list node, "to support O(1) membership inspection and deletion" (p. 21). DELETE unlinks that node in O(1) time. Add one normalization rule: if a block shrinks below M/6, join it with a neighbour, splitting the result if it is larger than M. That costs O(M + log(N/M)) = O(M). It happens only after Ω(M) deletions in that block since the block's last normalization, so it is O(1) amortized per deletion. With every block holding ≥ M/6 elements (except possibly the last block), PULL still touches O(1 + |S'|/M) blocks and stays O(|S'|). Every deleted key was inserted earlier, so you can also charge the deletion to that insertion.
+**Delete in the data structure of Lemma 6.** The structure already keeps a table from each key to its list node, "to support O(1) membership inspection and deletion" (p. 21). DELETE unlinks that node in O(1) time. Add one normalization rule: if a block shrinks below M/6, join it with a neighbour, splitting the result if it is larger than M. That costs O(M + log(N/M)) = O(M). It happens only after Ω(M) deletions in that block since the block's last normalization, so it is O(1) amortized per deletion. With every block holding ≥ M/6 elements (except possibly the last block), PULL still touches O(1 + |S'|/M) blocks and stays O(|S'|). Every deleted pair was inserted earlier, so you can also charge the deletion to that insertion.
 
 ---
 
 ## 3. The repair (proof)
 
-Notation: for an entry x of a queue D, **key(x)** is the value it is stored under, and **d[x]** is its current label. Labels only decrease, and Insert keeps the smaller value, so key(x) ≥ d[x] always.
+Notation: D stores key/value pairs (Lemma 6). The key is a vertex x; **val(x)** is the value stored with it, a copy of d[x] taken when the pair was inserted. **d[x]** is x's current label. "x ∈ D" means D holds a pair with key x. Labels only decrease, and Insert keeps the smaller value, so val(x) ≥ d[x] always. A **stale pair** is one with val(x) > d[x].
 A vertex is **settled** when it is added to the returned U of some call: by the base case, by Line 30, or through W' at Line 38.
 Ũ = Ũ(B, S), P_ini and Ũ_P = Ũ(B, P_ini) are as in the paper.
 
@@ -101,9 +101,9 @@ For the top call (B = ∞, S = {s}), E0–E3 hold trivially.
 When the call returns (B', U, D):
 
 * **X1.** U = Ũ(B', S), B' ≤ B, and every vertex of U is complete.
-* **X2.** Every entry x of D satisfies x ∈ Ũ \ U and B' ≤ key(x) < B.
-* **X3 (witness).** Every v ∈ Ũ \ U has, on its shortest path, a vertex y in D with **key(y) = dis(y)**. Call y a *true-keyed witness*.
-* **X4.** Every vertex of S \ U is in D with key equal to its label.
+* **X2.** Every x ∈ D satisfies x ∈ Ũ \ U and B' ≤ val(x) < B.
+* **X3 (witness).** Every v ∈ Ũ \ U has, on its shortest path, a vertex y in D with **val(y) = dis(y)**. Call y a *true-valued witness*.
+* **X4.** Every vertex of S \ U is in D with value equal to its label.
 * **X5.** D = ∅ if and only if B' = B. In a partial execution (B' < B), |U| > t³2^{lt} (the base case uses t³).
 
 ### 3.3 Loop invariant of Algorithm 3
@@ -111,18 +111,18 @@ When the call returns (B', U, D):
 These hold at the start of every iteration of the while loop:
 
 * **A.** U = { v ∈ Ũ_P : dis(v) < B' }, and U is complete.
-* **B.** Every entry x of D lies in Ũ_P \ U, with B' ≤ key(x) < B. Each P_j satisfies P_j ∩ U = ∅, and if P_j ≠ ∅ its pivot p_j is in P_j and in D.
+* **B.** Every x ∈ D lies in Ũ_P \ U, with B' ≤ val(x) < B. Each P_j satisfies P_j ∩ U = ∅, and if P_j ≠ ∅ its pivot p_j is in P_j and in D.
 * **C (witness).** Every v ∈ Ũ_P \ U has on its shortest path a vertex y that is either
-  * (i) in D with key(y) = dis(y), or
-  * (ii) a complete member of some P_j with key(p_j) ≤ dis(y).
+  * (i) in D with val(y) = dis(y), or
+  * (ii) a complete member of some P_j with val(p_j) ≤ dis(y).
 
-**Initially.** U = ∅ and B'₀ = min_j d[p_j], so B holds. For C, take v ∈ Ũ_P. Lemma 4 applied to the P_ini vertex on v's path gives a *complete* member y of some P_j on that path. Then key(p_j) = d[p_j] ≤ d[y] = dis(y), which is witness (ii). This also gives dis(v) ≥ dis(y) ≥ B'₀, so A holds.
+**Initially.** U = ∅ and B'₀ = min_j d[p_j], so B holds. For C, take v ∈ Ũ_P. Lemma 4 applied to the P_ini vertex on v's path gives a *complete* member y of some P_j on that path. Then val(p_j) = d[p_j] ≤ d[y] = dis(y), which is witness (ii). This also gives dis(v) ≥ dis(y) ≥ B'₀, so A holds.
 
-**Entry conditions for the child call (replaces Lemma 8).** S_i consists of all entries with key < B_i, plus the members y of pulled pivot groups with d[y] < B_i.
-* E0 holds because key ≥ label.
+**Entry conditions for the child call (replaces Lemma 8).** S_i consists of all x ∈ D with val(x) < B_i, plus the members y of pulled pivot groups with d[y] < B_i.
+* E0 holds because value ≥ label.
 * For E1: take v ∈ Ũ(B_i, S_i). Its path visits some vertex of S_i ⊆ Ũ_P \ U, so v ∈ Ũ_P \ U (by A, v cannot be in U). By C, v has a witness y with dis(y) ≤ dis(v) < B_i.
-  * For witness (i), key(y) = dis(y) < B_i, so y was pulled.
-  * For witness (ii), key(p_j) ≤ dis(y) < B_i, so p_j was pulled. Line 13 then adds y, since d[y] = dis(y) < B_i.
+  * For witness (i), val(y) = dis(y) < B_i, so y was pulled.
+  * For witness (ii), val(p_j) ≤ dis(y) < B_i, so p_j was pulled. Line 13 then adds y, since d[y] = dis(y) < B_i.
 
   Either way y ∈ S_i and y is complete.
 * E2: Ũ(B_i, S_i) ⊆ Ũ_P \ U, and only U has been settled inside this call.
@@ -132,7 +132,7 @@ These hold at the start of every iteration of the while loop:
   * If v ∈ U, it is complete.
   * If v ∈ Ũ_P \ U, the E1 argument would put v inside Ũ(B_i, S_i), which is a contradiction.
 
-  Note that Lemma 8's own premise, {x ∈ Y : d[x] < B_s} ⊆ Y_s, is stated with labels and is false in the presence of stale keys. The witness argument above is what replaces it.
+  Note that Lemma 8's own premise, {x ∈ Y : d[x] < B_s} ⊆ Y_s, is stated with labels and is false in the presence of stale pairs. The witness argument above is what replaces it.
 
 **Maintenance.** Assume the child satisfies X1–X5 by induction.
 
@@ -140,18 +140,18 @@ These hold at the start of every iteration of the while loop:
 * **A.** "⊆": U_i ⊆ Ũ_P and dis(U_i) < B'_i. "⊇": take v ∈ Ũ_P \ U with dis(v) < B'_i. Its witness lies in S_i, so v ∈ Ũ(B'_i, S_i) = U_i.
   As a consequence, dis(U_i) ⊆ [B'_{i−1}, B'_i). This gives **Lemma 10's disjointness, now with a correct proof.**
 * **B.**
-  * Merged entries from D_i are in Ũ(B_i, S_i) \ U_i and have keys in [B'_i, B_i).
-  * Old entries have keys ≥ B_i. Any old entry lying in U_i is **removed by F1. This is exactly the step the paper skipped.**
-  * A vertex v inserted at Line 24 has key = d[v] ∈ [B_i, B). By the E3 consequence, v ∈ Ũ. If v were in Ũ \ Ũ_P, then v ∈ W is complete, so the relaxation forces pred(v) = u ∈ Ũ_P, a contradiction. So v ∈ Ũ_P. Also v ∉ U ∪ U_i, since those vertices have dis < B'_i ≤ B_i ≤ key(v) = d[v].
+  * Merged pairs from D_i have keys in Ũ(B_i, S_i) \ U_i and values in [B'_i, B_i).
+  * Old pairs have values ≥ B_i. Any old pair whose vertex lies in U_i is **removed by F1. This is exactly the step the paper skipped.**
+  * A vertex v inserted at Line 24 has value d[v] ∈ [B_i, B). By the E3 consequence, v ∈ Ũ. If v were in Ũ \ Ũ_P, then v ∈ W is complete, so the relaxation forces pred(v) = u ∈ Ũ_P, a contradiction. So v ∈ Ũ_P. Also v ∉ U ∪ U_i, since those vertices have dis < B'_i ≤ B_i ≤ val(v) = d[v].
   * Pivots: if p_j ∈ U_i, then j ∈ J and it is reselected. If p_j was pulled but not settled, it is back via X4. Line 26 inserts its new pivot.
 * **C.** Let v ∈ Ũ_P \ (U ∪ U_i), with old witness y.
-  * *y ∉ U_i, witness (i).* If y was pulled, then y ∈ S_i \ U_i, so y ∈ D_i with key = d[y] = dis(y) (X4). Otherwise y is still in D, and F1 does not touch it.
-  * *y ∉ U_i, witness (ii).* The new key of p_j is at most its old key: it was reinserted via D_i at its label, or reselected as the argmin label (≤ d[y] = dis(y)), or replaced at Line 26 by a vertex of smaller label.
+  * *y ∉ U_i, witness (i).* If y was pulled, then y ∈ S_i \ U_i, so y ∈ D_i with value d[y] = dis(y) (X4). Otherwise y is still in D, and F1 does not touch it.
+  * *y ∉ U_i, witness (ii).* The new value of p_j is at most its old value: it was reinserted via D_i at its label, or reselected as the argmin label (≤ d[y] = dis(y)), or replaced at Line 26 by a vertex of smaller label.
   * *y ∈ U_i.* Let a be the **last** vertex of v's shortest path lying in U_i, and let b be its successor (b exists because v ∉ U_i). Then a is complete and dis(b) = dis(a) + w_ab.
-    * If dis(b) < B_i: b's path visits S_i, so b ∈ Ũ(B_i, S_i) \ U_i. By X3, b has a true-keyed witness in D_i on its path, which is also v's path, and that witness is not in U_i, so F1 keeps it.
-    * If dis(b) ≥ B_i: Line 23 relaxes (a, b) with value dis(b) ∈ [B_i, B). The relaxation is valid, so b is inserted with key dis(b).
+    * If dis(b) < B_i: b's path visits S_i, so b ∈ Ũ(B_i, S_i) \ U_i. By X3, b has a true-valued witness in D_i on its path, which is also v's path, and that witness is not in U_i, so F1 keeps it.
+    * If dis(b) ≥ B_i: Line 23 relaxes (a, b) with value dis(b) ∈ [B_i, B). The relaxation is valid, so b is inserted with value dis(b).
 
-    In both cases v gets a true-keyed witness.
+    In both cases v gets a true-valued witness.
 
 **Loop exit and finalization.**
 
@@ -159,11 +159,11 @@ These hold at the start of every iteration of the while loop:
 * Otherwise the loop stopped because |U| > t³2^{lt} and D ≠ ∅, so the call is partial with the size required by X5. Lines 31–37 are unchanged:
   * W' is complete. If v ∈ W' were incomplete, then v ∈ Ũ_P with dis(v) < B', which contradicts A.
   * X1 follows from A plus Lemma 4: Ũ \ Ũ_P ⊆ W, and that part is complete.
-  * For X3 with v ∈ Ũ_P \ U, a witness of type (ii) is a member y ∈ S of P_j with dis(y) ≥ B'. (If dis(y) < B', then y ∈ U, contradicting P_j ∩ U = ∅.) Line 33 inserts y with key dis(y).
+  * For X3 with v ∈ Ũ_P \ U, a witness of type (ii) is a member y ∈ S of P_j with dis(y) ≥ B'. (If dis(y) < B', then y ∈ U, contradicting P_j ∩ U = ∅.) Line 33 inserts y with value dis(y).
   * For X3 with v ∈ Ũ \ Ũ_P: its whole path from its Q-root lies in W and is complete. Either the root has dis ≥ B' (inserted by Line 33), or the edge leaving W' (the set of vertices with dis < B') is relaxed by Line 36 with its true value.
   * X2 and X4 follow as in the paper's proof on p. 16. X5 follows from F2.
 
-**Base case.** With F3, Algorithm 4 is plain Dijkstra stopped early, and it returns B' = min key in D (or B if D is empty). X1–X5 then follow from the standard Dijkstra frontier argument.
+**Base case.** With F3, Algorithm 4 is plain Dijkstra stopped early, and it returns B' = min value in D (or B if D is empty). X1–X5 then follow from the standard Dijkstra frontier argument.
 
 **Global consequence.** By E2, together with "U ⊆ target" at every level, **every vertex is settled exactly once in the whole run.**
 
@@ -179,7 +179,7 @@ These hold at the start of every iteration of the while loop:
 | T2, full child: p_j ∈ U_i | S_i ⊆ U_i when B'_i = B_i | X1: U_i = Ũ(B_i, S_i) ⊇ S_i |
 | T5,full: the g_j old pivots lie in g_j distinct U_i, and F_j has ≥ g_j − 1 cross edges | U_i disjoint; F_j ⊆ Ũ = U in a full call | holds |
 | Σ\|Q_Y\| ≤ \|U\|(δ + l/t) | insertion edge used once | holds (Observation 7) |
-| Merge precondition (all of D_i below all of D) | keys of D_i < B_i ≤ remaining keys | unchanged; F1 only deletes |
+| Merge precondition (all of D_i below all of D) | values in D_i < B_i ≤ remaining values | unchanged; F1 only deletes |
 | **new:** F1 deletions | O(1) amortized DELETE | O(\|U_i\|) per child, i.e. O(\|U\|) per call, absorbed by T3 = C′δ\|U\| |
 | **new:** F2 and F3 | | O(1) per call |
 
