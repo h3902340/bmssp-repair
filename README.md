@@ -8,7 +8,7 @@ The paper gives a deterministic O(m√(log n) + √(mn log n log log n)) algorit
 
 This is our own unrefereed work, done for a course presentation. We have not contacted the authors ourselves.
 
-**Prior report.** The same problem in the STOC 2025 predecessor ([arXiv:2504.17033](https://arxiv.org/abs/2504.17033)) was found by Castro, Clementino and de Freitas while implementing it ([arXiv:2511.03007](https://arxiv.org/abs/2511.03007), v2, Dec 2025, section "Disjointness of Ui sets"). They make the same fix as our F1 (delete a vertex from D once it is complete). Their paper says the original authors confirmed both the problem and the fix. The ICALP 2026 pseudocode still leaves the deletion out, and its proof says explicitly that none is needed. What is new here: the measurements for the ICALP algorithm, F2 and F3, and a repaired proof.
+**Prior report.** The same problem in the STOC 2025 predecessor ([arXiv:2504.17033](https://arxiv.org/abs/2504.17033)) was found by Castro, Clementino and de Freitas while implementing it ([arXiv:2511.03007](https://arxiv.org/abs/2511.03007), v2, Dec 2025, section "Disjointness of Ui sets"). They make the same fix as our F1 (delete a vertex from D once it is complete). Their paper says the original authors confirmed both the problem and the fix, and the journal version of the 2025 paper ([JACM 73(6), article 36](https://doi.org/10.1145/3849867), Nov 2026) now deletes every vertex of Uᵢ from D after the recursive call (its Remark 3.6); the arXiv and STOC versions are unchanged. The ICALP 2026 pseudocode still leaves the deletion out, and its proof says explicitly that none is needed. What is new here: the measurements for the ICALP algorithm, F2 and F3, and a repaired proof.
 
 ## The bug: vertices are finished many times
 
